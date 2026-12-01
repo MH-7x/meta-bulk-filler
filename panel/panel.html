@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meta Bulk Filler</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" hidden>
+    <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 12h7M9 16h7M12.5 12v7"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2.5h10V19H3z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4L2.5 20h19zM12 10v4.5M12 17.2v.1"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.5 2"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4"/><circle cx="15.5" cy="9" r="1.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M7 3v4.2h4.2"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.5v.5M12 16.8v.1"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M13 5h6v6M19 5l-8 8M10 6H5v13h13v-5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.5-3 7.8-7.5 9.5-4.500-1.7-7.500-5-7.500-9.500V6zM8.500 12l2.500 2.500 4.500-5"/></symbol>
+  </svg>
+
+  <header>
+    <div>
+      <h1>Meta Bulk Filler</h1>
+      <p><svg class="icon"><use href="#i-shield"/></svg>You publish. It only fills.</p>
+    </div>
+    <button class="icon-btn" id="helpBtn" aria-expanded="false" aria-controls="help" title="Help"><svg class="icon"><use href="#i-help"/></svg></button>
+    <button class="icon-btn" id="settingsBtn" aria-expanded="false" aria-controls="settings" title="Settings"><svg class="icon"><use href="#i-gear"/></svg></button>
+  </header>
+
+  <main>
+    <section id="help" class="card" hidden>
+      <h2>How to use</h2>
+      <ol>
+        <li>Open the Bulk schedule posts page and select the correct business page.</li>
+        <li>Add your Excel file and image folder.</li>
+        <li>Choose which posts to fill.</li>
+        <li>Press Fill, keep the Meta tab in front, then review and publish yourself.</li>
+      </ol>
+      <p class="muted">The sheet needs three columns: Date (DD/MM/YYYY HH:MM), Post Content, Image Name (with .png or .jpg).</p>
+      <a class="btn quiet" href="template.xlsx" download="meta-bulk-template.xlsx"><svg class="icon"><use href="#i-download"/></svg>Download Excel template</a>
+    </section>
+
+    <section id="settings" class="card" hidden>
+      <h2>Settings</h2>
+      <label class="field">Times in my sheet are
+        <select id="zone"></select>
+      </label>
+      <label class="field">Latest date to schedule (days ahead)
+        <input type="number" id="maxDays" min="1" max="75">
+      </label>
+      <p class="muted">If Meta rejects a date, lower this number.</p>
+      <button class="btn quiet" id="forget">Clear "Filled" history</button>
+    </section>
+
+    <section class="card">
+      <h2><span class="step">1</span>Add your files</h2>
+      <label class="drop" id="sheetDrop">
+        <svg class="icon big"><use href="#i-sheet"/></svg>
+        <span><strong id="sheetName">Excel file</strong><small id="sheetInfo">Click or drop an .xlsx file</small></span>
+        <input type="file" id="sheet" accept=".xlsx">
+      </label>
+      <label class="drop" id="folderDrop">
+        <svg class="icon big"><use href="#i-folder"/></svg>
+        <span><strong id="folderName">Image folder</strong><small id="folderInfo">Click to choose a folder</small></span>
+        <input type="file" id="folder" webkitdirectory>
+      </label>
+    </section>
+
+    <div id="result" class="notice" role="alert" hidden></div>
+
+    <section class="card" id="chooser" hidden>
+      <h2><span class="step">2</span>Choose posts</h2>
+      <div class="range">
+        <label>From <input type="number" id="from" min="1"></label>
+        <label>To <input type="number" id="to" min="1"></label>
+        <button class="btn" id="applyRange">Select range</button>
+      </div>
+      <div class="chips">
+        <button id="pickReady">All ready</button>
+        <button id="pickNext">Next 10 not filled</button>
+        <button id="pickNone">Clear</button>
+      </div>
+      <p id="rangeNote" class="muted" role="status"></p>
+
+      <div class="tabs" id="tabs">
+        <button data-filter="all" aria-pressed="true">All <b></b></button>
+        <button data-filter="ready" aria-pressed="false">Ready <b></b></button>
+        <button data-filter="issues" aria-pressed="false">Issues <b></b></button>
+        <button data-filter="filled" aria-pressed="false">Filled <b></b></button>
+      </div>
+      <div class="search"><svg class="icon"><use href="#i-search"/></svg><input type="search" id="search" placeholder="Search text or image name" aria-label="Search posts"></div>
+      <ul id="list"></ul>
+      <p id="empty" class="muted" hidden>No posts match this view.</p>
+    </section>
+  </main>
+
+  <footer id="bar" hidden>
+    <div id="confirm" hidden>
+      <p id="question"></p>
+      <div class="row"><button class="btn primary" id="yes"><svg class="icon"><use href="#i-check"/></svg>Yes, fill them</button><button class="btn" id="no">Cancel</button></div>
+    </div>
+    <div id="running" hidden>
+      <p id="progressText" role="status"></p>
+      <progress id="progress"></progress>
+      <button class="btn wide" id="stop"><svg class="icon"><use href="#i-stop"/></svg>Stop after this post</button>
+    </div>
+    <div id="idle">
+      <button class="btn wide" id="retry" hidden><svg class="icon"><use href="#i-retry"/></svg><span></span></button>
+      <button class="btn primary wide" id="fill"><svg class="icon"><use href="#i-play"/></svg><span></span></button>
+      <button class="link" id="openPage"><svg class="icon"><use href="#i-open"/></svg>Go to Meta Business Suite</button>
+    </div>
+  </footer>
+  <script type="module" src="panel.js"></script>
+</body>
+</html>
