@@ -116,6 +116,7 @@ Meta's scheduling limit can differ from the default. If Meta rejects a date, low
 |---|---|
 | "Open the Bulk schedule posts page" message | Bring that Meta tab to the front in the same window |
 | "No post rows found" | Wait for the page to finish loading and set Meta to English |
+| Posts stay on "Publish now" | Read the note on each post in the panel. Press Reload on the extension in `chrome://extensions` and reload the Meta page |
 | "The page did not respond" | Reload the Meta page and try again |
 | "Image not found" | Check the spelling and extension, then choose the folder again |
 | Meta does not accept a date | Pick a closer date, or lower the scheduling limit and fill that post later |
@@ -135,7 +136,7 @@ Your sheet and images are read on your computer. The extension has no server, ac
 
 ## Limitations
 
-* Meta Business Suite must be in English.
+* Meta Business Suite must be in English. Both `dd/mm` and `mm/dd` dates and 12 or 24 hour clocks are handled.
 * Only `.xlsx` sheets are supported, and only the first sheet is read.
 * Meta can change its page at any time. Page selectors are kept in `content/fill.js` for easy updates.
 

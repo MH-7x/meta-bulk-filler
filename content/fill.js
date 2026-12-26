@@ -6,9 +6,9 @@
     row: 'tr[role="row"]',
     editor: '[contenteditable="true"]',
     button: '[role="button"]',
-    dateInput: 'input[placeholder="dd/mm/yyyy"]',
     hours: 'input[aria-label="hours"]',
     minutes: 'input[aria-label="minutes"]',
+    meridiem: 'input[aria-label="meridiem"]', // only on 12-hour pop-ups
     segment: '[role="button"][aria-pressed]',
   };
   const CELL = { media: 2, text: 3, schedule: 4 };
@@ -127,6 +127,37 @@
     editor().blur();
   }
 
+  // Meta shows dates and times differently depending on the account's language:
+  // "dd/mm/yyyy" or "mm/dd/yyyy" boxes, 24-hour or AM/PM clocks, "27 Dec 2026" or "Dec 27, 2026".
+  // Everything below reads the style from the page instead of assuming one.
+  const DATE_PLACEHOLDER = /^(dd|mm|yyyy)[/.-](dd|mm)[/.-](dd|yyyy)$/i;
+  const pad = (n) => String(n).padStart(2, '0');
+  const tidy = (text) => text.replace(/[\s\u200b]+/g, ' ');
+
+  const dateBox = () => $$('input[placeholder]').find((i) => DATE_PLACEHOLDER.test(i.getAttribute('placeholder')));
+  const dateText = (placeholder, d) => placeholder.toLowerCase()
+    .replace('yyyy', d.y).replace('dd', pad(d.d)).replace('mm', pad(d.m));
+
+  function sameDay(text, d) {
+    const month = `${MONTHS[d.m - 1]}[a-z]*\\.?`;
+    return new RegExp(`(?:\\b0?${d.d} ${month}|\\b${month} 0?${d.d}),? ${d.y}\\b`).test(tidy(text));
+  }
+
+  function sameTime(text, d) {
+    return [...tidy(text).matchAll(/\b(\d{1,2}):(\d{2})(?: ?([ap])\.?m\b)?/gi)].some(([, h, min, half]) => {
+      if (Number(min) !== d.min) return false;
+      if (!half) return Number(h) === d.h;
+      return Number(h) === (d.h % 12 || 12) && (half.toLowerCase() === 'p') === d.h >= 12;
+    });
+  }
+
+  const shows = (text, d) => /Schedule/.test(text) && sameDay(text, d) && sameTime(text, d);
+
+  /** The time fields to set, in order. AM/PM goes last: stepping the hour past 12 flips it. */
+  const clock = (d, twelveHour) => (twelveHour
+    ? [['hours', d.h % 12 || 12], ['minutes', d.min], ['meridiem', d.h < 12 ? 0 : 1]]
+    : [['hours', d.h], ['minutes', d.min]]);
+
   async function spin(selector, target) {
     const field = () => document.querySelector(selector);
     field().focus();
@@ -142,11 +173,7 @@
     throw new Error('Could not set the time.');
   }
 
-  function scheduleShows(index, d) {
-    const hhmm = `${String(d.h).padStart(2, '0')}:${String(d.min).padStart(2, '0')}`;
-    const re = new RegExp(`Schedule[\\s\\S]*\\b0?${d.d} ${MONTHS[d.m - 1]}[a-z]* ${d.y}\\D+${hhmm}`);
-    return re.test(label(cell(index, 'schedule')));
-  }
+  const scheduleShows = (index, d) => shows(label(cell(index, 'schedule')), d);
 
   async function schedule(index, d) {
     if (scheduleShows(index, d)) return;
@@ -156,29 +183,37 @@
     press(opener, 'row');
     const segment = await until(() => $$(SEL.segment).find((b) => label(b) === 'Schedule'), 'The scheduling pop-up did not open.');
     if (segment.getAttribute('aria-pressed') !== 'true') press(segment, 'segment');
-    const date = await until(() => document.querySelector(SEL.dateInput), 'Date field (dd/mm/yyyy) not found.');
+    const date = await until(dateBox, 'Date field not found in the scheduling pop-up.');
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-    const pad = (n) => String(n).padStart(2, '0');
     date.focus();
     date.select();
-    setValue.call(date, `${pad(d.d)}/${pad(d.m)}/${d.y}`);
+    setValue.call(date, dateText(date.getAttribute('placeholder'), d));
     date.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
     await sleep(400);
     date.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
     await sleep(200);
     date.blur();
+    // Never press "Update" unless the fields hold exactly what was asked for,
+    // or the row would be scheduled for the wrong moment.
+    await until(() => sameDay(dateBox()?.value ?? '', d), 'Meta does not accept this date and time.', 3000);
+    const time = clock(d, !!document.querySelector(SEL.meridiem));
+    for (const [name, target] of time) await spin(SEL[name], target);
     await sleep(400);
-    await spin(SEL.hours, d.h);
-    await spin(SEL.minutes, d.min);
-    await sleep(400);
+    const off = time.some(([name, target]) => Number(document.querySelector(SEL[name]).getAttribute('aria-valuenow')) !== target);
+    if (off) throw new Error('Could not set the time.');
     const update = await until(() => buttonNamed('Update'), '"Update" button not found.');
     if (update.getAttribute('aria-disabled') === 'true') throw new Error('Meta does not accept this date and time.');
     press(update, 'update');
     await until(() => scheduleShows(index, d), 'Meta did not accept this date and time.', 6000);
   }
 
+  // Meta ignores Escape sent to the page body, so send it from inside the pop-up.
   function closePopup() {
-    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+    const inside = $$(SEL.segment).find((b) => label(b) === 'Schedule');
+    inside?.focus();
+    for (const type of ['keydown', 'keyup']) {
+      inside?.dispatchEvent(new KeyboardEvent(type, { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+    }
   }
 
   /** Never throws: executeScript would lose the message. */
@@ -206,5 +241,5 @@
     }
   }
 
-  window.__metaBulkFiller = { inspect, ensureRows, fillRow };
+  window.__metaBulkFiller = { inspect, ensureRows, fillRow, formats: { dateText, shows, clock } };
 })();

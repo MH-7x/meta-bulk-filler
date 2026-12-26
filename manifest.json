@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Meta Bulk Filler",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Fills Meta Business Suite bulk schedule posts from an Excel sheet and image folder. Never publishes.",
   "minimum_chrome_version": "116",
   "permissions": [
